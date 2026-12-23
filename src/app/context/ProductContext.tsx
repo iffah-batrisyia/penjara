@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 
 export interface Product {
   id: number;
@@ -42,20 +42,64 @@ interface ProductContextType {
 }
 
 const ProductContext = createContext<ProductContextType | null>(null);
+const DATA_URL = import.meta.env.VITE_DATA_URL;
 
 export function ProductProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
 
+  // Tarik senarai produk dari microservice serepos-data semasa laman dibuka
+  useEffect(() => {
+    if (!DATA_URL) return;
+    fetch(`${DATA_URL}/api/products`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setProducts(data);
+        } else if (Array.isArray(data) && data.length === 0) {
+          // Masukkan 15 produk asal ke database jika kosong
+          fetch(`${DATA_URL}/api/products/seed`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ products: INITIAL_PRODUCTS }),
+          }).catch((err) => console.error("Seed error:", err));
+        }
+      })
+      .catch((err) => console.error("Fetch products error:", err));
+  }, []);
+
   const addProduct = (p: Omit<Product, "id" | "rating" | "reviews">) => {
-    setProducts(prev => [...prev, { ...p, id: Date.now(), rating: 0, reviews: 0 }]);
+    const newProduct: Product = { ...p, id: Date.now(), rating: 0, reviews: 0 };
+    setProducts((prev) => [...prev, newProduct]);
+
+    if (DATA_URL) {
+      fetch(`${DATA_URL}/api/products`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newProduct),
+      }).catch((err) => console.error("Add product API error:", err));
+    }
   };
 
   const updateProduct = (p: Product) => {
-    setProducts(prev => prev.map(x => x.id === p.id ? p : x));
+    setProducts((prev) => prev.map((x) => (x.id === p.id ? p : x)));
+
+    if (DATA_URL) {
+      fetch(`${DATA_URL}/api/products/${p.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(p),
+      }).catch((err) => console.error("Update product API error:", err));
+    }
   };
 
   const deleteProduct = (id: number) => {
-    setProducts(prev => prev.filter(x => x.id !== id));
+    setProducts((prev) => prev.filter((x) => x.id !== id));
+
+    if (DATA_URL) {
+      fetch(`${DATA_URL}/api/products/${id}`, {
+        method: "DELETE",
+      }).catch((err) => console.error("Delete product API error:", err));
+    }
   };
 
   return (
