@@ -51,10 +51,10 @@ export function Login({ onLogin }: LoginProps) {
         onLogin(data.user);
         navigate(data.user.role === "staff" ? "/staff/dashboard" : "/");
       } else {
-        setError(data.message || "Email atau kata laluan salah.");
+        setError(data.message || "Incorrect email or password.");
       }
     } catch (err) {
-      setError("Gagal berhubung dengan Auth Microservice. Sila cuba lagi.");
+      setError("Failed to connect to the Auth Microservice. Please try again.");
     } finally {
       setLoading(false);
     }
