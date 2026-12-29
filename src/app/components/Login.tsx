@@ -6,8 +6,10 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
 interface LoginProps {
-  onLogin: (user: { name: string; email: string; role: "customer" | "staff" }) => void;
+  onLogin: (user: { name: string; email: string; role: "customer" | "staff"; rewardPoints?: number }) => void;
 }
+
+const AUTH_URL = import.meta.env.VITE_AUTH_URL;
 
 export function Login({ onLogin }: LoginProps) {
   const navigate = useNavigate();
@@ -19,20 +21,43 @@ export function Login({ onLogin }: LoginProps) {
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!form.email || !form.password) { setError("Please fill in all fields."); return; }
+    if (!form.email || !form.password) {
+      setError("Please fill in all fields.");
+      return;
+    }
     setLoading(true);
-    setTimeout(() => {
-      if (form.email === "staff@tgs.com" && form.password === "staff123") {
-        onLogin({ name: "Ahmad Razif", email: form.email, role: "staff" });
-        navigate("/staff/dashboard");
+
+    // Akaun Staff sedia ada (untuk demo cepat)
+    if (form.email === "staff@tgs.com" && form.password === "staff123") {
+      onLogin({ name: "Ahmad Razif", email: form.email, role: "staff" });
+      setLoading(false);
+      navigate("/staff/dashboard");
+      return;
+    }
+
+    // Semak akaun sebenar melalui microservice serepos-auth
+    try {
+      const response = await fetch(`${AUTH_URL}/api/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email, password: form.password }),
+      });
+      const data = await response.json();
+
+      if (data.success && data.user) {
+        onLogin(data.user);
+        navigate(data.user.role === "staff" ? "/staff/dashboard" : "/");
       } else {
-        onLogin({ name: "Jane Doe", email: form.email, role: "customer" });
-        navigate("/");
+        setError(data.message || "Email atau kata laluan salah.");
       }
-    }, 800);
+    } catch (err) {
+      setError("Gagal berhubung dengan Auth Microservice. Sila cuba lagi.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleForgot = (e: React.FormEvent) => {
