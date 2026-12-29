@@ -9,11 +9,14 @@ interface RegisterProps {
   onRegister: (user: { name: string; email: string; role: string }) => void;
 }
 
+const AUTH_URL = import.meta.env.VITE_AUTH_URL;
+
 export function Register({ onRegister }: RegisterProps) {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", phone: "", password: "", confirm: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [apiError, setApiError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const validate = () => {
@@ -26,15 +29,41 @@ export function Register({ onRegister }: RegisterProps) {
     return e;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setApiError("");
     const errs = validate();
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (Object.keys(errs).length) {
+      setErrors(errs);
+      return;
+    }
+    setErrors({});
     setLoading(true);
-    setTimeout(() => {
-      onRegister({ name: form.name, email: form.email, role: "customer" });
-      navigate("/");
-    }, 800);
+
+    try {
+      const response = await fetch(`${AUTH_URL}/api/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          password: form.password,
+          role: "customer",
+        }),
+      });
+      const data = await response.json();
+
+      if (data.success && data.user) {
+        onRegister(data.user);
+        navigate("/");
+      } else {
+        setApiError(data.message || "Pendaftaran gagal. Sila cuba lagi.");
+      }
+    } catch (err) {
+      setApiError("Gagal berhubung dengan Auth Microservice. Sila cuba sebentar lagi.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -65,6 +94,8 @@ export function Register({ onRegister }: RegisterProps) {
           <h1 style={{ fontFamily: "'Playfair Display', serif" }} className="text-3xl text-[#1C1A18] mb-2">Create your account</h1>
           <p className="text-[#7A7167] text-sm">Already have an account? <Link to="/login" className="text-[#B07D45] hover:underline">Sign in</Link></p>
         </div>
+
+        {apiError && <div className="bg-red-50 border border-red-200 text-red-600 text-sm px-4 py-3 rounded-sm mb-4">{apiError}</div>}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
